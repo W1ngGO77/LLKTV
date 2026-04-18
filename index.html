@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>珑临公馆 KTV - 订房系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Microsoft YaHei,sans-serif}
+body{background:#0f172a;color:#fff;min-height:100vh}
+.login-wrap{height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-box{background:#1e293b;border-radius:16px;padding:40px 30px;width:100%;max-width:420px}
+input{width:100%;padding:12px;background:#334155;border:none;border-radius:10px;color:#fff;margin-bottom:16px;font-size:15px}
+button{width:100%;padding:14px;background:#e11d48;color:#fff;border:none;border-radius:12px;font-weight:bold;cursor:pointer}
+.btn-gray{background:#475569;margin-top:10px}
+.head{background:#1e293b;padding:16px;position:sticky;top:0;z-index:10}
+.head-inner{max-width:1000px;margin:auto;display:flex;justify-content:space-between;align-items:center}
+.user-btn{background:#475569;padding:8px 14px;border-radius:10px;border:none;color:#fff;cursor:pointer}
+.menu{position:absolute;right:0;top:120%;background:#273449;border-radius:12px;width:180px;overflow:hidden;display:none}
+.menu.show{display:block}
+.menu-item{padding:12px 16px;cursor:pointer}
+.menu-item:hover{background:#334155}
+.container{max-width:1000px;margin:auto;padding:20px}
+.panel{background:#1e293b;border-radius:16px;padding:24px;margin-bottom:20px}
+.room-group{background:#1e293b;border-radius:16px;padding:20px;margin-bottom:20px}
+.room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px}
+.room{padding:14px 8px;border-radius:12px;text-align:center;font-weight:bold;font-size:14px}
+.room.free{background:#065f46;cursor:pointer}
+.room.mine{background:#92400e;cursor:pointer}
+.room.booked{background:#7f1d1d}
+.room small{display:block;font-size:12px;color:#ffd;margin-top:4px}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;display:none}
+.modal-box{background:#1e293b;border-radius:16px;padding:30px;width:90%;max-width:400px}
+.user-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #334155}
+.user-item:last-child{border-bottom:none}
+.pass{background:#065f46;padding:4px 10px;border-radius:6px}
+</style>
+</head>
+
+<body>
+
+<div id="loginPage" class="login-wrap">
+  <div class="login-box">
+    <h2>珑临公馆 KTV 订房系统</h2><br>
+    <input placeholder="用户名" id="loginUser">
+    <input placeholder="密码" type="password" id="loginPwd">
+    <button onclick="login()">登录</button>
+    <button class="btn-gray" onclick="showReg()">用户注册</button>
+  </div>
+</div>
+
+<div id="regPage" class="login-wrap" style="display:none">
+  <div class="login-box">
+    <h2>用户注册</h2><br>
+    <input placeholder="用户名" id="regUser">
+    <input placeholder="密码" type="password" id="regPwd">
+    <input placeholder="备注名（如：经理-张三）" id="regRemark">
+    <button onclick="register()">提交注册</button>
+    <button class="btn-gray" onclick="showLogin()">返回登录</button>
+  </div>
+</div>
+
+<div id="mainPage" style="display:none">
+<div class="head">
+  <div class="head-inner">
+    <div>珑临公馆 KTV</div>
+    <div style="position:relative">
+      <button class="user-btn" onclick="toggleMenu()" id="showName"></button>
+      <div class="menu" id="menu">
+        <div class="menu-item" id="adminBtn" style="display:none" onclick="showAdmin()">管理后台</div>
+        <div class="menu-item" onclick="showPwd()">修改密码</div>
+        <div class="menu-item" onclick="logout()">退出登录</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="adminPanel" style="display:none">
+    <div class="panel">
+      <h3>待审核用户</h3><br>
+      <div id="waitList"></div>
+    </div>
+    <div class="panel">
+      <h3>已通过经理</h3><br>
+      <div id="userList"></div>
+    </div>
+    <div class="panel">
+      <h3>清空所有预订</h3><br>
+      <button onclick="clearAllBook()" style="background:#dc2626">一键清空所有预订</button>
+    </div>
+  </div>
+  <div id="roomBox"></div>
+</div>
+</div>
+
+<div class="modal" id="bookModal">
+  <div class="modal-box">
+    <h3>预订房间</h3><br>
+    <p>房号：<span id="rNum"></span></p>
+    <p>低消：<span id="rPrice"></span> 元</p><br>
+    <button onclick="confirmBook()">确认预订</button>
+    <button class="btn-gray" onclick="closeBook()">取消</button>
+  </div>
+</div>
+
+<div class="modal" id="pwdModal">
+  <div class="modal-box">
+    <h3>修改密码</h3><br>
+    <input placeholder="当前密码" type="password" id="oldPwd">
+    <input placeholder="新密码" type="password" id="newPwd">
+    <input placeholder="确认新密码" type="password" id="cfmPwd">
+    <button onclick="savePwd()">保存</button>
+    <button class="btn-gray" onclick="closePwd()">取消</button>
+  </div>
+</div>
+
+<script>
+const rooms = [
+  {n:38,p:2280},{n:40,p:2280},
+  {n:9,p:2380},{n:10,p:2380},
+  {n:8,p:2980},{n:15,p:2980},{n:28,p:2980},{n:31,p:2980},{n:33,p:2980},{n:35,p:2980},
+  {n:2,p:3580},{n:3,p:3580},{n:29,p:3580},{n:30,p:3580},{n:32,p:3580},{n:36,p:3580},{n:222,p:3580},{n:555,p:3580},
+  {n:39,p:3980},
+  {n:6,p:4280},{n:20,p:4280},
+  {n:333,p:4680},
+  {n:111,p:4980},{n:666,p:4980},{n:999,p:4980},
+  {n:888,p:5380}
+];
+
+let currentUser = null;
+let selectRoom = null;
+
+function getUsers(){return JSON.parse(localStorage.getItem('ktv_users')||'{"admin":{"pwd":"admin","role":"admin","status":1,"name":"管理员"}}')}
+function getBooks(){return JSON.parse(localStorage.getItem('ktv_books')||'{}')}
+function setUsers(d){localStorage.setItem('ktv_users',JSON.stringify(d))}
+function setBooks(d){localStorage.setItem('ktv_books',JSON.stringify(d))}
+
+window.onload=function(){
+  let auto=localStorage.getItem('ktv_auto');
+  if(auto){
+    let obj=JSON.parse(auto);
+    let list=getUsers();
+    if(list[obj.id]&&list[obj.id].status===1){
+      currentUser={id:obj.id,role:list[obj.id].role};
+      document.getElementById('loginPage').style.display='none';
+      document.getElementById('mainPage').style.display='block';
+      document.getElementById('showName').innerText=list[obj.id].name||obj.id;
+      if(currentUser.role==='admin')document.getElementById('adminBtn').style.display='block';
+      renderRooms();
+      renderAdmin();
+    }
+  }
+}
+
+function showReg(){document.getElementById('loginPage').style.display='none';document.getElementById('regPage').style.display='flex'}
+function showLogin(){document.getElementById('regPage').style.display='none';document.getElementById('loginPage').style.display='flex'}
+
+function register(){
+  let user=document.getElementById('regUser').value.trim()
+  let pwd=document.getElementById('regPwd').value.trim()
+  let name=document.getElementById('regRemark').value.trim()
+  if(!user||!pwd||!name)return alert('请填写完整')
+  let list=getUsers()
+  if(list[user])return alert('用户名已存在')
+  list[user]={pwd,name,role:'manager',status:0}
+  setUsers(list)
+  alert('注册成功！请联系管理员审核通过后即可登录。')
+  showLogin()
+}
+
+function login(){
+  let id=document.getElementById('loginUser').value.trim()
+  let pwd=document.getElementById('loginPwd').value.trim()
+  let list=getUsers()
+  if(!list[id]||list[id].pwd!=pwd)return alert('账号或密码错误')
+  if(list[id].status==0)return alert('账号待管理员审核，请稍后再试')
+  currentUser={id,role:list[id].role}
+  localStorage.setItem('ktv_auto',JSON.stringify({id}));
+  document.getElementById('loginPage').style.display='none'
+  document.getElementById('mainPage').style.display='block'
+  document.getElementById('showName').innerText=list[id].name||id
+  if(currentUser.role==='admin')document.getElementById('adminBtn').style.display='block'
+  renderRooms()
+  renderAdmin()
+}
+
+function toggleMenu(){document.getElementById('menu').classList.toggle('show')}
+document.addEventListener('click',e=>{
+  if(!document.querySelector('.head-inner').contains(e.target))
+    document.getElementById('menu').classList.remove('show')
+})
+
+function logout(){
+  currentUser=null
+  localStorage.removeItem('ktv_auto');
+  document.getElementById('mainPage').style.display='none'
+  document.getElementById('loginPage').style.display='flex'
+  document.getElementById('menu').classList.remove('show')
+}
+
+function showAdmin(){
+  let p=document.getElementById('adminPanel')
+  p.style.display=p.style.display=='none'?'block':'none'
+}
+
+function renderAdmin(){
+  let list=getUsers()
+  let wait=document.getElementById('waitList')
+  let user=document.getElementById('userList')
+  wait.innerHTML='',user.innerHTML=''
+  for(let id in list){
+    let u=list[id]
+    if(id=='admin')continue
+    let item=document.createElement('div')
+    item.className='user-item'
+    item.innerHTML=`<div>${id}（${u.name}）</div>`
+    if(u.status==0){
+      let btn=document.createElement('button')
+      btn.innerText='通过审核'
+      btn.className='pass'
+      btn.onclick=()=>{u.status=1;setUsers(list);renderAdmin()}
+      item.appendChild(btn)
+      wait.appendChild(item)
+    }else{
+      user.appendChild(item)
+    }
+  }
+}
+
+// ========== 核心修复：双击取消自己的房间 ==========
+function renderRooms(){
+  let books=getBooks()
+  let users=getUsers()
+  let box=document.getElementById('roomBox')
+  box.innerHTML=''
+  let g={}
+  rooms.forEach(r=>{if(!g[r.p])g[r.p]=[];g[r.p].push(r)})
+
+  Object.keys(g).sort((a,b)=>a-b).forEach(price=>{
+    let group=document.createElement('div')
+    group.className='room-group'
+    group.innerHTML=`<h3>低消 ${price} 元</h3><br><div class="room-grid"></div>`
+    let grid=group.querySelector('.room-grid')
+
+    g[price].forEach(r=>{
+      let div=document.createElement('div')
+      div.className='room'
+      let bookUserId=books[r.n]
+
+      if(!bookUserId){
+        div.classList.add('free');
+        div.innerText=r.n;
+        div.onclick=()=>{
+          selectRoom=r;
+          document.getElementById('rNum').innerText=r.n;
+          document.getElementById('rPrice').innerText=r.p;
+          document.getElementById('bookModal').style.display='flex'
+        }
+      }else if(bookUserId===currentUser.id){
+        div.classList.add('mine');
+        div.innerHTML=r.n+`<small>${users[bookUserId].name}</small>`;
+        // 双击取消
+        div.ondblclick=()=>{
+          if(confirm('确定取消预订？')){
+            delete books[r.n];
+            setBooks(books);
+            renderRooms();
+          }
+        }
+      }else{
+        div.classList.add('booked');
+        div.innerHTML=r.n+`<small>${users[bookUserId].name}</small>`;
+      }
+      grid.appendChild(div)
+    })
+    box.appendChild(group)
+  })
+}
+
+function closeBook(){document.getElementById('bookModal').style.display='none'}
+function confirmBook(){
+  let b=getBooks();
+  b[selectRoom.n]=currentUser.id;
+  setBooks(b);
+  closeBook();
+  renderRooms();
+}
+
+// ========== 核心修复：管理员一键清空全部预订 ==========
+function clearAllBook(){
+  if(confirm('确定要清空所有房间预订吗？')){
+    setBooks({});
+    renderRooms();
+    alert('已清空所有预订！');
+  }
+}
+
+function showPwd(){document.getElementById('menu').classList.remove('show');document.getElementById('pwdModal').style.display='flex'}
+function closePwd(){document.getElementById('pwdModal').style.display='none'}
+function savePwd(){
+  let o=document.getElementById('oldPwd').value
+  let n=document.getElementById('newPwd').value
+  let c=document.getElementById('cfmPwd').value
+  if(n!=c)return alert('两次不一致')
+  let list=getUsers()
+  if(list[currentUser.id].pwd!=o)return alert('原密码错误')
+  list[currentUser.id].pwd=n
+  setUsers(list)
+  closePwd()
+  alert('修改成功')
+}
+</script>
+</body>
+</html>
